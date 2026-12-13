@@ -1,0 +1,19 @@
+# OutdatedModsFix
+
+Fixes older mods that crash after the November 2026 R.E.P.O. update with `MissingMethodException`.
+
+It adds back the old game functions these mods still call, only for the mods you have installed.
+Game files aren't changed.
+
+## Mods it fixes
+
+SomeEmotesREPO, FreecamSpectate, MoreUpgrades, LoveFixation, SteampunkItems, Maxwell, FreddyEnemy,
+FNAF1Valuables, PocketCartPlus, Jake and Liv's Retro Smashpack, and any other mod that calls the same old functions.
+
+## Good to know
+
+- Every player in the lobby should install it.
+- Works on Windows and on Linux (Proton).
+- Can't fix mods that use something the game removed completely, such as LateRepo.
+- If PocketCartPlus is installed, LateJoinPlus turns off its "admin can't tumble" option.
+- Each fix can be turned off in `BepInEx/config/OutdatedModsFix.cfg`.
