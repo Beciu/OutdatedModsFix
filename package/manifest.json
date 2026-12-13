@@ -1,6 +1,6 @@
 {
   "name": "OutdatedModsFix",
-  "version_number": "1.0.0",
+  "version_number": "1.0.1",
   "website_url": "https://github.com/Beciu/OutdatedModsFix",
   "description": "Fixes older mods that crash after the November 2026 update (MissingMethodException).",
   "dependencies": [
