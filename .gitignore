@@ -1,2 +1,3 @@
 *.zip
 package/patchers/*.dll
+package/plugins/*.dll

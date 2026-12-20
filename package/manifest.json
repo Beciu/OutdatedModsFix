@@ -1,8 +1,8 @@
 {
   "name": "OutdatedModsFix",
-  "version_number": "1.0.1",
+  "version_number": "1.1.0",
   "website_url": "https://github.com/Beciu/OutdatedModsFix",
-  "description": "Fixes older mods that crash after the November 2026 update (MissingMethodException).",
+  "description": "Fixes older mods that crash or spam errors after the November 2026 update.",
   "dependencies": [
     "BepInEx-BepInExPack-5.4.2305"
   ]

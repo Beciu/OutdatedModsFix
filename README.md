@@ -2,7 +2,7 @@
 
 # OutdatedModsFix
 
-A BepInEx preloader patcher for R.E.P.O. that keeps older mods working after the November 2026 game update.
+A BepInEx preloader patcher (plus a small plugin) for R.E.P.O. that keeps older mods working after the November 2026 game update.
 Get it from Thunderstore. This repo has the source.
 
 ## Why mods broke
@@ -97,11 +97,25 @@ so the first four numbers are passed on and the on/off value is dropped.
 Tested with SomeEmotesREPO, FreecamSpectate, MoreUpgrades, LoveFixation, SteampunkItems, Maxwell,
 FreddyEnemy, FNAF1Valuables, PocketCartPlusFixed and Jake and Liv's Retro Smashpack.
 
+## MoreUpgrades' Map Cosmetics Tracker
+
+Some mods still load but misbehave after the update. Those can't be fixed by editing the game, so a small
+plugin, `OutdatedModsFix.Plugin.dll`, patches the mod itself with Harmony while the game runs.
+
+MoreUpgrades 1.7.3 runs the Map Cosmetics Tracker code every frame, even when nobody bought the upgrade.
+It keeps a list of the lights it adds to the map, and some of those lights get destroyed without being removed
+from the list. Switching a destroyed light on or off throws a `NullReferenceException`, so every frame
+logs an error. One session logged 425,942 of them, and the log file grew to 234 MB.
+
+Before that code runs each frame, the plugin removes destroyed lights from the list, so the code only touches
+lights that still exist. The plugin does nothing if MoreUpgrades isn't installed, and skips the fix with a
+warning if a MoreUpgrades update changes the code.
+
 ## Limits
 
 - It can't fix mods that use something the game removed entirely (for example LateRepo uses `SteamManager.instance`,
   which is gone), or that changed meaning.
-- It can't fix breaks caused by other mods' updates, such as REPOLib's API changes. Preloader patchers can only edit game assemblies.
+- It can't fix breaks caused by other mods' updates, such as REPOLib's API changes.
 - LateJoinPlus searches for `PlayerTumble.TumbleSet` in a way that also sees parent classes. When that fix is active, it turns off its
   "admin can't tumble" option. The fix is only added if a mod such as PocketCartPlus needs it.
 
@@ -111,27 +125,29 @@ FreddyEnemy, FNAF1Valuables, PocketCartPlusFixed and Jake and Liv's Retro Smashp
 
 - `General.OnlyWhenNeeded` (default `true`): only add fixes that installed mods use.
 - `Fixes.<Class>.<Method>` (default `true`): set to `false` to never add that fix.
+- `Fixes.MoreUpgrades.MapCosmeticsTracker` (default `true`): set to `false` to turn off the MoreUpgrades fix.
 
 ## Windows and Linux
 
 R.E.P.O. has no native Linux build, so Linux players run the Windows build through Proton, with the same BepInEx.
-The patcher uses only .NET and BepInEx APIs and handles both path separators. The release zip uses forward slashes.
+Both parts use only .NET, BepInEx and Harmony APIs and handles both path separators. The release zip uses forward slashes.
 It has been tested on Windows only.
 
 ## Building
 
-You need Windows with .NET Framework 4 (`csc.exe` ships with Windows) and a BepInEx `core` folder for `Mono.Cecil.dll` and `BepInEx.dll`.
-Any r2modman R.E.P.O. profile has one.
+You need Windows with .NET Framework 4 (`csc.exe` ships with Windows), a BepInEx `core` folder for Mono.Cecil, BepInEx and Harmony
+(any r2modman R.E.P.O. profile has one), and the game's `REPO_Data\Managed` folder for UnityEngine.
 
 ```powershell
-.\build.ps1 -Core "$env:APPDATA\r2modmanPlus-local\REPO\profiles\<profile>\BepInEx\core"
+.\build.ps1 -Core "$env:APPDATA\r2modmanPlus-local\REPO\profiles\<profile>\BepInEx\core" -Game "<Steam>\steamapps\common\REPO\REPO_Data\Managed"
 ```
 
-This writes `package/patchers/OutdatedModsFix.dll` and `OutdatedModsFix-<version>.zip`, ready for Thunderstore.
+This writes `package/patchers/OutdatedModsFix.dll`, `package/plugins/OutdatedModsFix.Plugin.dll` and `OutdatedModsFix-<version>.zip`, ready for Thunderstore.
+`-Game` can be left out if Steam is in its default folder.
 
 ## Testing
 
-After a game update, check whether every fix still applies, without launching the game:
+After a game update, check whether every patcher fix still applies, without launching the game:
 
 ```powershell
 .\src\test.ps1 -Core "<profile>\BepInEx\core" -Game "<Steam>\steamapps\common\REPO\REPO_Data\Managed"
@@ -147,9 +163,10 @@ It patches a copy of `Assembly-CSharp.dll` in memory and checks three things:
 | Path | What it is |
 |---|---|
 | `src/OutdatedModsFix.cs` | The patcher |
+| `src/OutdatedModsFix.Plugin.cs` | The MoreUpgrades fix |
 | `src/test.ps1` | The test above |
 | `src/make_icon.ps1` | Draws `package/icon.png` |
-| `build.ps1` | Builds the DLL and the zip |
+| `build.ps1` | Builds both DLLs and the zip |
 | `package/` | Thunderstore files: manifest, store README, changelog, icon |
 
 ## License

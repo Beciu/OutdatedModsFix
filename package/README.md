@@ -1,6 +1,7 @@
 # OutdatedModsFix
 
-Fixes older mods that crash after the November 2026 R.E.P.O. update with `MissingMethodException`.
+Fixes older mods that crash after the November 2026 R.E.P.O. update with `MissingMethodException`,
+and stops MoreUpgrades' Map Cosmetics Tracker from filling the log with errors every frame.
 
 It adds back the old game functions these mods still call, only for the mods you have installed.
 Game files aren't changed.
