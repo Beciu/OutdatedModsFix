@@ -4,6 +4,12 @@
 // lights that were already destroyed, so it throws a NullReferenceException every frame
 // (hundreds of thousands of log errors per session). Before it runs, drop the destroyed lights
 // from its list.
+//
+// loaforcsSoundAPI_REPO 1.0.1: its prefix on Sound.PlayLoop reads Source.clip without checking
+// Source. The game's own PlayLoop returns early for sounds with no clips, which can also have no
+// Source (the Scout vehicle's damage smoke and fire loops). The prefix throws there, every frame,
+// and the rest of ItemVehicle.Update never runs, so vehicles don't drive. Swap in the same prefix
+// with that check.
 
 using System;
 using System.Collections;
@@ -14,16 +20,22 @@ using BepInEx;
 using BepInEx.Configuration;
 using HarmonyLib;
 
-[BepInPlugin("beciu.outdatedmodsfix", "OutdatedModsFix", "1.1.0")]
+[BepInPlugin("beciu.outdatedmodsfix", "OutdatedModsFix", "1.2.0")]
 [BepInDependency("bulletbot.moreupgrades", BepInDependency.DependencyFlags.SoftDependency)]
+[BepInDependency("me.loaforc.soundapi.repo", BepInDependency.DependencyFlags.SoftDependency)]
 public class OutdatedModsFixPlugin : BaseUnityPlugin
 {
-    static FieldInfo trackerField, variablesField, ledField;
+    static FieldInfo trackerField, variablesField, ledField, sourceField, fetchedField;
+    static PropertyInfo clipProperty;
 
     void Awake()
     {
         // Same settings file as the preloader part.
         var cfg = new ConfigFile(Path.Combine(Paths.ConfigPath, "OutdatedModsFix.cfg"), true);
+        var harmony = new Harmony("beciu.outdatedmodsfix");
+        if (cfg.Bind("Fixes", "SoundAPI.PlayLoop", true,
+                "Stops loaforcsSoundAPI_REPO from breaking vehicles (and filling the log with errors). Set to false to never add this fix.").Value)
+            FixSoundApi(harmony);
         if (!cfg.Bind("Fixes", "MoreUpgrades.MapCosmeticsTracker", true,
                 "Stops MoreUpgrades' Map Cosmetics Tracker from filling the log with errors every frame. Set to false to never add this fix.").Value)
             return;
@@ -39,8 +51,48 @@ public class OutdatedModsFixPlugin : BaseUnityPlugin
             Logger.LogWarning("This MoreUpgrades version is different, so its Map Cosmetics Tracker fix was skipped.");
             return;
         }
-        new Harmony("beciu.outdatedmodsfix").Patch(update, new HarmonyMethod(typeof(OutdatedModsFixPlugin), "DropDestroyedLights"));
+        harmony.Patch(update, new HarmonyMethod(typeof(OutdatedModsFixPlugin), "DropDestroyedLights"));
         Logger.LogInfo("Fixed MoreUpgrades' Map Cosmetics Tracker.");
+    }
+
+    void FixSoundApi(Harmony harmony)
+    {
+        Type patch = AccessTools.TypeByName("loaforcsSoundAPI.REPO.Patches.SoundPatch");
+        if (patch == null) return; // SoundAPI for R.E.P.O. not installed
+        MethodInfo theirs = AccessTools.Method(patch, "ResetAudioInfoFetched");
+        Type sound = AccessTools.TypeByName("Sound");
+        if (theirs == null || sound == null) return;
+        sourceField = AccessTools.Field(sound, "Source");
+        fetchedField = AccessTools.Field(sound, "AudioInfoFetched");
+        clipProperty = sourceField == null ? null : AccessTools.Property(sourceField.FieldType, "clip");
+        // PlayLoop has two versions: the game's, and the old one OutdatedModsFix adds back.
+        var patched = new List<MethodBase>();
+        foreach (MethodInfo m in AccessTools.GetDeclaredMethods(sound))
+        {
+            var info = m.Name == "PlayLoop" ? Harmony.GetPatchInfo(m) : null;
+            if (info == null) continue;
+            foreach (var p in info.Prefixes) if (p.PatchMethod == theirs) { patched.Add(m); break; }
+        }
+        if (patched.Count == 0 || sourceField == null || fetchedField == null || clipProperty == null)
+        {
+            Logger.LogWarning("loaforcsSoundAPI_REPO is different from 1.0.1, so its vehicle fix was skipped.");
+            return;
+        }
+        foreach (MethodBase m in patched)
+        {
+            harmony.Unpatch(m, theirs);
+            harmony.Patch(m, new HarmonyMethod(typeof(OutdatedModsFixPlugin), "ResetAudioInfoFetched"));
+        }
+        Logger.LogInfo("Fixed loaforcsSoundAPI_REPO breaking vehicles.");
+    }
+
+    // SoundAPI's prefix, with the missing check.
+    static void ResetAudioInfoFetched(object __instance)
+    {
+        // Unity's == null is also true for destroyed objects.
+        var source = sourceField.GetValue(__instance) as UnityEngine.Object;
+        if (source == null) return;
+        if (clipProperty.GetValue(source, null) as UnityEngine.Object == null) fetchedField.SetValue(__instance, false);
     }
 
     static void DropDestroyedLights(object __instance)

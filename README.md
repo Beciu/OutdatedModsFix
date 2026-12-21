@@ -111,6 +111,18 @@ Before that code runs each frame, the plugin removes destroyed lights from the l
 lights that still exist. The plugin does nothing if MoreUpgrades isn't installed, and skips the fix with a
 warning if a MoreUpgrades update changes the code.
 
+## Vehicles with loaforcsSoundAPI_REPO
+
+loaforcsSoundAPI_REPO 1.0.1 adds a Harmony prefix to `Sound.PlayLoop` that reads `Source.clip` without checking
+whether `Source` exists. The game's own `PlayLoop` returns early for sounds that have no clips, and some of those
+also have no `Source`, such as the damage smoke and fire loops on the Scout vehicle added in the update.
+For those sounds the prefix throws a `NullReferenceException`. `ItemVehicle.Update` plays them partway through,
+so the rest of the method (driving, steering, sounds, lights, vehicle UI) never runs, and vehicles don't work.
+One session logged 167,053 of these errors.
+
+The plugin removes SoundAPI's prefix and adds the same code with the missing check. If loaforcsSoundAPI_REPO
+isn't installed, it does nothing; if a SoundAPI update changes the prefix, it skips the fix with a warning.
+
 ## Limits
 
 - It can't fix mods that use something the game removed entirely (for example LateRepo uses `SteamManager.instance`,
@@ -126,6 +138,7 @@ warning if a MoreUpgrades update changes the code.
 - `General.OnlyWhenNeeded` (default `true`): only add fixes that installed mods use.
 - `Fixes.<Class>.<Method>` (default `true`): set to `false` to never add that fix.
 - `Fixes.MoreUpgrades.MapCosmeticsTracker` (default `true`): set to `false` to turn off the MoreUpgrades fix.
+- `Fixes.SoundAPI.PlayLoop` (default `true`): set to `false` to turn off the vehicle fix.
 
 ## Windows and Linux
 
